@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Badge from "@/components/Badge";
 import Button from "@/components/Button";
+import Modal from "@/components/Modal";
 import ResourceManager from "@/components/ResourceManager";
 import type { Field } from "@/components/ResourceForm";
 import { useToast } from "@/components/Toast";
@@ -52,6 +53,68 @@ function ResendActivationButton({
     >
       Kirim ulang aktivasi
     </Button>
+  );
+}
+
+function DeleteUserButton({
+  user,
+  reload,
+}: {
+  user: AppUser;
+  reload: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const notify = useToast();
+  const router = useRouter();
+
+  async function remove() {
+    setLoading(true);
+    try {
+      await usersAdmin.remove(user._id);
+      notify("Akun dan data terkait dihapus.", "success");
+      setConfirming(false);
+      reload();
+    } catch (error) {
+      reportError(error, {
+        notify,
+        onSession: () => router.replace("/auth/login"),
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="danger"
+        onClick={() => setConfirming(true)}
+      >
+        Hapus
+      </Button>
+      {confirming && (
+        <Modal title="Hapus akun?" onClose={() => setConfirming(false)}>
+          <p className="mb-4 text-sm text-muted">
+            Akun {user.name} dan data peminjaman/lokasi terkait akan dihapus
+            permanen. Tindakan ini tidak dapat dibatalkan.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setConfirming(false)}
+              disabled={loading}
+            >
+              Batal
+            </Button>
+            <Button variant="danger" loading={loading} onClick={remove}>
+              Ya, hapus
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -125,8 +188,13 @@ export default function UsersPage() {
       create={(p) => usersAdmin.create(p)}
       update={(row, p) => usersAdmin.update(row._id, p)}
       rowActions={(row, reload) =>
-        row.isActive ? null : (
-          <ResendActivationButton user={row} reload={reload} />
+        row.role !== "technician" ? null : (
+          <>
+            {!row.isActive && (
+              <ResendActivationButton user={row} reload={reload} />
+            )}
+            <DeleteUserButton user={row} reload={reload} />
+          </>
         )
       }
     />

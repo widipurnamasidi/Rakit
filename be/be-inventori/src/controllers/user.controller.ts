@@ -1,5 +1,9 @@
 import { Request, Response } from "express";
+import mongoose from "mongoose";
 import UserModel, { userCreateDTO, userUpdateDTO } from "../models/user.model";
+import LoanModel from "../models/loan.model";
+import LocationLogModel from "../models/location-log.model";
+import LoginAttemptModel from "../models/login-attempt.model";
 import { IReqUser } from "../middlewares/auth";
 import { buildUserPayload } from "../services/payloads";
 import { hashPassword } from "../utils/password";
@@ -7,6 +11,7 @@ import response from "../utils/response";
 import { generateActivationToken } from "../utils/jwt";
 import { env } from "../utils/env";
 import { sendActivationEmail } from "../utils/mailer";
+import { loginKey } from "../services/login-guard";
 
 const isDuplicate = (e: any) => e?.code === 11000;
 
@@ -120,6 +125,104 @@ export default {
     } catch (error) {
       return response.error(res, error, "failed to send activation email");
     }
+  },
+
+  async remove(req: Request, res: Response) {
+    if (!mongoose.isValidObjectId(req.params.id))
+      return response.notFound(res, "user not found");
+
+    let session: Awaited<ReturnType<typeof mongoose.startSession>> | undefined;
+    let outcome:
+      | { type: "not-found" }
+      | { type: "admin" }
+      | { type: "open-loans" }
+      | {
+          type: "deleted";
+          loans: number;
+          locations: number;
+          loginAttempts: number;
+        }
+      | undefined;
+
+    try {
+      session = await mongoose.startSession();
+      const transactionSession = session;
+      await transactionSession.withTransaction(async () => {
+        outcome = undefined;
+        const user = await UserModel.findById(req.params.id).session(transactionSession);
+        if (!user) {
+          outcome = { type: "not-found" };
+          return;
+        }
+        if (user.role !== "technician") {
+          outcome = { type: "admin" };
+          return;
+        }
+
+        const userRef = user._id;
+        const loanQuery = {
+          $or: [{ technician: userRef }, { recordedBy: userRef }],
+        };
+        const openLoans = await LoanModel.countDocuments({
+          ...loanQuery,
+          returnedAt: null,
+        }).session(transactionSession);
+        if (openLoans > 0) {
+          outcome = { type: "open-loans" };
+          return;
+        }
+
+        const loans = await LoanModel.deleteMany(loanQuery).session(transactionSession);
+        const locations = await LocationLogModel.deleteMany({
+          technician: userRef,
+        }).session(transactionSession);
+        const loginAttempts = await LoginAttemptModel.deleteOne({
+          key: loginKey(user.email),
+        }).session(transactionSession);
+        const deletedUser = await UserModel.deleteOne({
+          _id: userRef,
+        }).session(transactionSession);
+        if (deletedUser.deletedCount !== 1)
+          throw new Error("User deletion did not remove exactly one account");
+
+        outcome = {
+          type: "deleted",
+          loans: loans.deletedCount,
+          locations: locations.deletedCount,
+          loginAttempts: loginAttempts.deletedCount,
+        };
+      });
+    } catch (error) {
+      return response.error(res, error, "failed to delete user");
+    } finally {
+      if (session) {
+        try {
+          await session.endSession();
+        } catch (error) {
+          console.error("Failed to end user deletion transaction:", error);
+        }
+      }
+    }
+
+    if (!outcome || outcome.type === "not-found")
+      return response.notFound(res, "user not found");
+    if (outcome.type === "admin")
+      return response.conflict(res, "admin accounts cannot be deleted");
+    if (outcome.type === "open-loans")
+      return response.conflict(
+        res,
+        "return all equipment before deleting this account",
+      );
+
+    return response.success(
+      res,
+      {
+        deletedLoans: outcome.loans,
+        deletedLocationRecords: outcome.locations,
+        deletedLoginAttempts: outcome.loginAttempts,
+      },
+      "user and associated data deleted",
+    );
   },
 
   async update(req: Request, res: Response) {

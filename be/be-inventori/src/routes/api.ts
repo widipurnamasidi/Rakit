@@ -36,6 +36,12 @@ router.post(
   requireRole("admin"),
   userController.resendActivation,
 );
+router.delete(
+  "/users/:id",
+  authMiddleware,
+  requireRole("admin"),
+  userController.remove,
+);
 router.put(
   "/users/:id",
   authMiddleware,
