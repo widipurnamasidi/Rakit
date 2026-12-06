@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 
-// (Asumsi tipe properti Input Anda, sesuaikan jika berbeda)
 type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
+  error?: string;
 };
 
-export default function Input({ label, type, name, ...props }: InputProps) {
+export default function Input({ label, type, name, error, ...props }: InputProps) {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
 
@@ -69,6 +69,7 @@ export default function Input({ label, type, name, ...props }: InputProps) {
           </button>
         )}
       </div>
+      {error && <p className="text-xs text-danger-ink">{error}</p>}
     </div>
   );
 }

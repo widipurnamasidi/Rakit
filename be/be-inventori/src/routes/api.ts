@@ -8,6 +8,7 @@ import telegramController from "../controllers/telegram.controller";
 import scanController from "../controllers/scan.controller";
 import dashboardController from "../controllers/dashboard.controller";
 import userController from "../controllers/user.controller";
+import locationController from "../controllers/location.controller";
 import { authMiddleware } from "../middlewares/auth";
 import { requireRole } from "../middlewares/role";
 
@@ -56,6 +57,8 @@ router.post("/loans/:id/return", ...admin, loanController.return);
 
 // Scan QR alat: GET hanya membaca; pinjam/kembali hanya untuk teknisi dan atas nama dirinya sendiri.
 const technician = [authMiddleware, requireRole("technician")];
+router.post("/locations/checkin", ...technician, locationController.checkin);
+router.get("/locations", authMiddleware, requireRole("admin"), locationController.list);
 router.get("/scan/borrowed", ...anyUser, scanController.borrowed);
 router.get("/scan/category/:id", ...anyUser, scanController.category);
 router.get("/scan/:serial", ...anyUser, scanController.info);
