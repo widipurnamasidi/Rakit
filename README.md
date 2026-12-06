@@ -18,7 +18,7 @@ Nama aplikasi di antarmuka adalah **Rakit** (RAK + KIT), diatur di `fe-inventori
 - `docs/` — spesifikasi, rencana, log pengujian, panduan serah terima, asal kode.
 
 ## Menjalankan
-Salin `be/be-inventori/.env.example` menjadi `.env` lalu isi sendiri nilainya (jangan di-commit). Backend: `npm install && npm run dev`. Frontend: `npm install && npm run dev` (port 3001). Data awal: `npm run seed:admin`, `seed:catalog`, `seed:equipment`.
+Salin `be/be-inventori/.env.example` menjadi `.env` lalu isi sendiri nilainya (jangan di-commit). Backend: `npm install && npm run dev`. Frontend: `npm install && npm run dev` (port 3001). Seed admin membuat admin aktif hanya jika email belum ada; untuk mengganti password dan mengaktifkan admin yang sudah ada, jalankan `npm run seed:admin -- --reset`. Seed katalog: `npm run seed:catalog` dan `npm run seed:equipment`.
 
 ## Keamanan
 Repo ini publik. Rahasia (`DATABASE_URL`, `SECRET`, kredensial) hanya disimpan di Environment Variables Vercel dan file `.env` lokal yang diabaikan git.
