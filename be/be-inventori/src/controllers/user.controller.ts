@@ -1,9 +1,10 @@
 import { Request, Response } from "express";
 import mongoose from "mongoose";
-import UserModel, { userCreateDTO, userUpdateDTO } from "../models/user.model";
-import LoanModel from "../models/loan.model";
-import LocationLogModel from "../models/location-log.model";
-import LoginAttemptModel from "../models/login-attempt.model";
+import UserModel, {
+  userCreateDTO,
+  userStatusDTO,
+  userUpdateDTO,
+} from "../models/user.model";
 import { IReqUser } from "../middlewares/auth";
 import { buildUserPayload } from "../services/payloads";
 import { hashPassword } from "../utils/password";
@@ -11,7 +12,6 @@ import response from "../utils/response";
 import { generateActivationToken } from "../utils/jwt";
 import { env } from "../utils/env";
 import { sendActivationEmail } from "../utils/mailer";
-import { loginKey } from "../services/login-guard";
 
 const isDuplicate = (e: any) => e?.code === 11000;
 
@@ -52,14 +52,20 @@ export default {
       const lim = Math.min(Math.max(+limit || 10, 1), 100);
       const pg = Math.max(+page || 1, 1);
 
-      const [data, total] = await Promise.all([
+      const [users, total] = await Promise.all([
         UserModel.find(q)
+          .select("+password")
           .sort({ createdAt: -1 })
           .skip((pg - 1) * lim)
           .limit(lim)
           .lean(),
         UserModel.countDocuments(q),
       ]);
+
+      const data = users.map(({ password, ...user }) => ({
+        ...user,
+        hasPassword: Boolean(password),
+      }));
 
       response.pagination(
         res,
@@ -127,102 +133,35 @@ export default {
     }
   },
 
-  async remove(req: Request, res: Response) {
+  async updateStatus(req: Request, res: Response) {
     if (!mongoose.isValidObjectId(req.params.id))
       return response.notFound(res, "user not found");
 
-    let session: Awaited<ReturnType<typeof mongoose.startSession>> | undefined;
-    let outcome:
-      | { type: "not-found" }
-      | { type: "admin" }
-      | { type: "open-loans" }
-      | {
-          type: "deleted";
-          loans: number;
-          locations: number;
-          loginAttempts: number;
-        }
-      | undefined;
-
     try {
-      session = await mongoose.startSession();
-      const transactionSession = session;
-      await transactionSession.withTransaction(async () => {
-        outcome = undefined;
-        const user = await UserModel.findById(req.params.id).session(transactionSession);
-        if (!user) {
-          outcome = { type: "not-found" };
-          return;
-        }
-        if (user.role !== "technician") {
-          outcome = { type: "admin" };
-          return;
-        }
-
-        const userRef = user._id;
-        const loanQuery = {
-          $or: [{ technician: userRef }, { recordedBy: userRef }],
-        };
-        const openLoans = await LoanModel.countDocuments({
-          ...loanQuery,
-          returnedAt: null,
-        }).session(transactionSession);
-        if (openLoans > 0) {
-          outcome = { type: "open-loans" };
-          return;
-        }
-
-        const loans = await LoanModel.deleteMany(loanQuery).session(transactionSession);
-        const locations = await LocationLogModel.deleteMany({
-          technician: userRef,
-        }).session(transactionSession);
-        const loginAttempts = await LoginAttemptModel.deleteOne({
-          key: loginKey(user.email),
-        }).session(transactionSession);
-        const deletedUser = await UserModel.deleteOne({
-          _id: userRef,
-        }).session(transactionSession);
-        if (deletedUser.deletedCount !== 1)
-          throw new Error("User deletion did not remove exactly one account");
-
-        outcome = {
-          type: "deleted",
-          loans: loans.deletedCount,
-          locations: locations.deletedCount,
-          loginAttempts: loginAttempts.deletedCount,
-        };
+      const { isActive } = await userStatusDTO.validate(req.body ?? {}, {
+        abortEarly: false,
       });
-    } catch (error) {
-      return response.error(res, error, "failed to delete user");
-    } finally {
-      if (session) {
-        try {
-          await session.endSession();
-        } catch (error) {
-          console.error("Failed to end user deletion transaction:", error);
-        }
-      }
-    }
+      const user = await UserModel.findById(req.params.id).select("+password");
+      if (!user) return response.notFound(res, "user not found");
+      if (user.role !== "technician")
+        return response.conflict(res, "admin account status cannot be changed");
+      if (isActive && !user.password)
+        return response.conflict(
+          res,
+          "pending activation accounts cannot be activated manually",
+        );
 
-    if (!outcome || outcome.type === "not-found")
-      return response.notFound(res, "user not found");
-    if (outcome.type === "admin")
-      return response.conflict(res, "admin accounts cannot be deleted");
-    if (outcome.type === "open-loans")
-      return response.conflict(
+      user.isActive = isActive;
+      await user.save();
+
+      return response.success(
         res,
-        "return all equipment before deleting this account",
+        { isActive: user.isActive },
+        user.isActive ? "user activated" : "user deactivated",
       );
-
-    return response.success(
-      res,
-      {
-        deletedLoans: outcome.loans,
-        deletedLocationRecords: outcome.locations,
-        deletedLoginAttempts: outcome.loginAttempts,
-      },
-      "user and associated data deleted",
-    );
+    } catch (error) {
+      return response.error(res, error, "failed to update user status");
+    }
   },
 
   async update(req: Request, res: Response) {

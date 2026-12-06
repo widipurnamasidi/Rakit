@@ -53,5 +53,9 @@ export const userUpdateDTO = Yup.object({
   isFormer: Yup.boolean(),
 });
 
+export const userStatusDTO = Yup.object({
+  isActive: Yup.boolean().required(),
+});
+
 const UserModel = mongoose.models.User || mongoose.model("User", schema);
 export default UserModel;

@@ -9,6 +9,7 @@ export type AppUser = {
   email: string;
   role: "admin" | "technician";
   isActive: boolean;
+  hasPassword?: boolean;
   isFormer?: boolean; // <-- Tambahan untuk field data dari backend
 };
 
@@ -28,6 +29,17 @@ export async function resendUserActivation(userId: string): Promise<void> {
     method: "POST",
     token: getToken(),
     body: "{}",
+  });
+}
+
+export async function setUserActive(
+  userId: string,
+  isActive: boolean,
+): Promise<void> {
+  await apiFetch(`/users/${encodeURIComponent(userId)}/status`, {
+    method: "PATCH",
+    token: getToken(),
+    body: JSON.stringify({ isActive }),
   });
 }
 

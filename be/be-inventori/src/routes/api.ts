@@ -36,11 +36,11 @@ router.post(
   requireRole("admin"),
   userController.resendActivation,
 );
-router.delete(
-  "/users/:id",
+router.patch(
+  "/users/:id/status",
   authMiddleware,
   requireRole("admin"),
-  userController.remove,
+  userController.updateStatus,
 );
 router.put(
   "/users/:id",

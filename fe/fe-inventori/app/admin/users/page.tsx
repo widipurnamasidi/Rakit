@@ -13,6 +13,7 @@ import {
   userPayload,
   usersAdmin,
   resendUserActivation,
+  setUserActive,
   type AppUser,
   type UserInput,
 } from "@/services/users";
@@ -56,7 +57,7 @@ function ResendActivationButton({
   );
 }
 
-function DeleteUserButton({
+function UserStatusButton({
   user,
   reload,
 }: {
@@ -68,11 +69,14 @@ function DeleteUserButton({
   const notify = useToast();
   const router = useRouter();
 
-  async function remove() {
+  async function updateStatus() {
     setLoading(true);
     try {
-      await usersAdmin.remove(user._id);
-      notify("Akun dan data terkait dihapus.", "success");
+      await setUserActive(user._id, !user.isActive);
+      notify(
+        user.isActive ? "Pengguna dinonaktifkan." : "Pengguna diaktifkan.",
+        "success",
+      );
       setConfirming(false);
       reload();
     } catch (error) {
@@ -89,16 +93,20 @@ function DeleteUserButton({
     <>
       <Button
         size="sm"
-        variant="danger"
+        variant={user.isActive ? "danger" : "secondary"}
         onClick={() => setConfirming(true)}
       >
-        Hapus
+        {user.isActive ? "Nonaktifkan" : "Aktifkan"}
       </Button>
       {confirming && (
-        <Modal title="Hapus akun?" onClose={() => setConfirming(false)}>
+        <Modal
+          title={user.isActive ? "Nonaktifkan pengguna?" : "Aktifkan pengguna?"}
+          onClose={() => setConfirming(false)}
+        >
           <p className="mb-4 text-sm text-muted">
-            Akun {user.name} dan data peminjaman/lokasi terkait akan dihapus
-            permanen. Tindakan ini tidak dapat dibatalkan.
+            {user.isActive
+              ? `Pengguna ${user.name} tidak dapat login setelah dinonaktifkan. Semua data tetap tersimpan.`
+              : `Pengguna ${user.name} dapat login kembali setelah diaktifkan.`}
           </p>
           <div className="flex justify-end gap-2">
             <Button
@@ -108,8 +116,12 @@ function DeleteUserButton({
             >
               Batal
             </Button>
-            <Button variant="danger" loading={loading} onClick={remove}>
-              Ya, hapus
+            <Button
+              variant={user.isActive ? "danger" : "primary"}
+              loading={loading}
+              onClick={updateStatus}
+            >
+              {user.isActive ? "Ya, nonaktifkan" : "Ya, aktifkan"}
             </Button>
           </div>
         </Modal>
@@ -154,7 +166,11 @@ export default function UsersPage() {
           header: "Status",
           render: (r) => (
             <Badge tone={r.isActive ? "ok" : "neutral"}>
-              {r.isActive ? "Aktif" : "Menunggu Aktivasi"}
+              {r.isActive
+                ? "Aktif"
+                : r.hasPassword
+                  ? "Nonaktif"
+                  : "Menunggu Aktivasi"}
             </Badge>
           ),
         },
@@ -190,10 +206,12 @@ export default function UsersPage() {
       rowActions={(row, reload) =>
         row.role !== "technician" ? null : (
           <>
-            {!row.isActive && (
+            {!row.isActive && !row.hasPassword && (
               <ResendActivationButton user={row} reload={reload} />
             )}
-            <DeleteUserButton user={row} reload={reload} />
+            {(row.isActive || row.hasPassword) && (
+              <UserStatusButton user={row} reload={reload} />
+            )}
           </>
         )
       }
