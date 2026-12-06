@@ -22,4 +22,4 @@ Salin `be/be-inventori/.env.example` menjadi `.env` lalu isi sendiri nilainya (j
 
 ## Keamanan
 Repo ini publik. Rahasia (`DATABASE_URL`, `SECRET`, kredensial) hanya disimpan di Environment Variables Vercel dan file `.env` lokal yang diabaikan git.
-Untuk deployment multi-service, binding `INVENTORY_API_URL` diinjeksi Vercel ke frontend; jangan atur variabel binding itu secara manual. Atur `CLIENT_HOST` pada backend ke origin publik frontend agar tautan aktivasi akun mengarah ke aplikasi yang benar.
+Untuk deployment multi-service, binding `INVENTORY_API_URL` diinjeksi Vercel ke frontend; jangan atur variabel binding itu secara manual. Atur `CLIENT_HOST` pada backend ke origin publik frontend agar tautan aktivasi akun mengarah ke aplikasi yang benar. Admin dapat mengirim ulang tautan untuk akun yang masih menunggu aktivasi dari daftar Pengguna. `ACTIVATE_USER_EMAIL` menentukan alamat admin penerima notifikasi setelah akun teknisi aktif; pengiriman email memerlukan konfigurasi SMTP.

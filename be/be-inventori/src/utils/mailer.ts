@@ -28,10 +28,7 @@ const escapeHtml = (value: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 
-export const sendActivationEmail = async (
-  toEmail: string,
-  activationLink: string,
-) => {
+const assertSmtpConfigured = () => {
   if (!smtpUser || !smtpPassword) {
     throw new Error("Konfigurasi SMTP_USER atau SMTP_PASSWORD belum diset");
   }
@@ -41,6 +38,13 @@ export const sendActivationEmail = async (
   if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
     throw new Error("Konfigurasi SMTP_PORT tidak valid");
   }
+};
+
+export const sendActivationEmail = async (
+  toEmail: string,
+  activationLink: string,
+) => {
+  assertSmtpConfigured();
 
   const safeActivationLink = escapeHtml(activationLink);
 
@@ -60,4 +64,27 @@ export const sendActivationEmail = async (
   };
 
   await transporter.sendMail(mailOptions);
+};
+
+export const sendAccountActivatedEmail = async (
+  toEmail: string,
+  userName: string,
+  userEmail: string,
+) => {
+  assertSmtpConfigured();
+
+  const safeUserName = escapeHtml(userName);
+  const safeUserEmail = escapeHtml(userEmail);
+  await transporter.sendMail({
+    from: smtpFrom,
+    to: toEmail,
+    subject: "Akun teknisi RAKIT telah aktif",
+    text: `Akun teknisi ${userName} (${userEmail}) telah berhasil diaktifkan.`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Akun teknisi telah aktif</h2>
+        <p>Akun <strong>${safeUserName}</strong> (${safeUserEmail}) berhasil diaktifkan di RAKIT.</p>
+      </div>
+    `,
+  });
 };

@@ -30,6 +30,12 @@ router.post(
   requireRole("admin"),
   userController.create,
 );
+router.post(
+  "/users/:id/resend-activation",
+  authMiddleware,
+  requireRole("admin"),
+  userController.resendActivation,
+);
 router.put(
   "/users/:id",
   authMiddleware,

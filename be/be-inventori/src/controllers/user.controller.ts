@@ -10,6 +10,16 @@ import { sendActivationEmail } from "../utils/mailer";
 
 const isDuplicate = (e: any) => e?.code === 11000;
 
+const sendUserActivationEmail = async (userId: string, email: string) => {
+  const activationToken = generateActivationToken({
+    id: userId,
+    type: "activation",
+  });
+  const activationUrl = new URL("/auth/activate", env.CLIENT_HOST);
+  activationUrl.searchParams.set("token", activationToken);
+  await sendActivationEmail(email, activationUrl.toString());
+};
+
 export default {
   async findAll(req: Request, res: Response) {
     try {
@@ -70,17 +80,10 @@ export default {
         isActive: false,
       });
 
-      const activationToken = generateActivationToken({
-        id: user._id.toString(),
-        type: "activation",
-      });
-
-      const clientHost = env.CLIENT_HOST || "http://localhost:3001";
-      const activationLink = `${clientHost}/auth/activate?token=${activationToken}`;
-
-      // PERBAIKAN: Dibungkus try-catch agar form tidak error jika koneksi SMTP gagal
+      let activationEmailSent = false;
       try {
-        await sendActivationEmail(user.email, activationLink);
+        await sendUserActivationEmail(user._id.toString(), user.email);
+        activationEmailSent = true;
       } catch (mailError) {
         console.error(
           "Gagal mengirim email SMTP, namun user berhasil disimpan:",
@@ -88,15 +91,12 @@ export default {
         );
       }
 
-      console.log(`\n=== [SIMULASI EMAIL AKTIVASI] ===`);
-      console.log(`To: ${user.email}`);
-      console.log(`Link Aktivasi: ${activationLink}`);
-      console.log(`=================================\n`);
-
       response.created(
         res,
         { ...user.toObject(), password: undefined },
-        "success create user. Activation email sent.",
+        activationEmailSent
+          ? "success create user. Activation email sent."
+          : "user created, but activation email could not be sent.",
       );
     } catch (error) {
       if (isDuplicate(error)) {
@@ -105,6 +105,20 @@ export default {
         });
       }
       response.error(res, error, "failed to create user");
+    }
+  },
+
+  async resendActivation(req: Request, res: Response) {
+    try {
+      const user = await UserModel.findById(req.params.id).select("+password");
+      if (!user) return response.notFound(res, "user not found");
+      if (user.isActive || user.password)
+        return response.conflict(res, "account is not pending activation");
+
+      await sendUserActivationEmail(user._id.toString(), user.email);
+      return response.success(res, null, "Activation email sent.");
+    } catch (error) {
+      return response.error(res, error, "failed to send activation email");
     }
   },
 

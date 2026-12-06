@@ -23,6 +23,14 @@ export type UserInput = {
 
 export const usersAdmin = makeCrud<AppUser, UserInput>("/users");
 
+export async function resendUserActivation(userId: string): Promise<void> {
+  await apiFetch(`/users/${encodeURIComponent(userId)}/resend-activation`, {
+    method: "POST",
+    token: getToken(),
+    body: "{}",
+  });
+}
+
 export function userPayload(v: Values): UserInput {
   const p: UserInput = {
     name: String(v.name ?? ""),

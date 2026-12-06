@@ -1,14 +1,59 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Badge from "@/components/Badge";
+import Button from "@/components/Button";
 import ResourceManager from "@/components/ResourceManager";
 import type { Field } from "@/components/ResourceForm";
+import { useToast } from "@/components/Toast";
+import { reportError } from "@/lib/handle-error";
 import {
   userPayload,
   usersAdmin,
+  resendUserActivation,
   type AppUser,
   type UserInput,
 } from "@/services/users";
+
+function ResendActivationButton({
+  user,
+  reload,
+}: {
+  user: AppUser;
+  reload: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const notify = useToast();
+  const router = useRouter();
+
+  async function resend() {
+    setLoading(true);
+    try {
+      await resendUserActivation(user._id);
+      notify("Tautan aktivasi dikirim ulang.", "success");
+      reload();
+    } catch (error) {
+      reportError(error, {
+        notify,
+        onSession: () => router.replace("/auth/login"),
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      loading={loading}
+      onClick={resend}
+    >
+      Kirim ulang aktivasi
+    </Button>
+  );
+}
 
 const fields: Field[] = [
   { name: "name", label: "Nama Lengkap", type: "text", required: true },
@@ -79,6 +124,11 @@ export default function UsersPage() {
       toPayload={userPayload}
       create={(p) => usersAdmin.create(p)}
       update={(row, p) => usersAdmin.update(row._id, p)}
+      rowActions={(row, reload) =>
+        row.isActive ? null : (
+          <ResendActivationButton user={row} reload={reload} />
+        )
+      }
     />
   );
 }

@@ -9,10 +9,10 @@ Kredensial tidak pernah ditaruh di repo atau chat. Deploy belum dijalankan; lang
 | Vercel | hosting backend dan frontend |
 | Cloudinary | hanya bila foto alat nanti dipakai (belum ada antarmukanya) |
 
-Tidak perlu SMTP, Midtrans, atau layanan email: akun dibuat admin.
+SMTP diperlukan untuk mengirim tautan aktivasi akun teknisi dan notifikasi aktivasi kepada admin. Midtrans tidak digunakan.
 
 ## 2. Environment variable
-Backend (`be-inventori`): `DATABASE_URL`, `SECRET` (string acak panjang), `CLIENT_HOST` (URL frontend), `OVERDUE_DAYS` (default 7), `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`. Opsional untuk bot Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`.
+Backend (`be-inventori`): `DATABASE_URL`, `SECRET` (string acak panjang), `CLIENT_HOST` (URL frontend), `ACTIVATE_USER_EMAIL` (alamat admin penerima notifikasi), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `OVERDUE_DAYS` (default 7), `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`. Opsional untuk bot Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`.
 Frontend (`fe-inventori`): `NEXT_PUBLIC_API_URL` (URL backend + `/api`).
 
 ## 3. Urutan
@@ -21,8 +21,8 @@ Frontend (`fe-inventori`): `NEXT_PUBLIC_API_URL` (URL backend + `/api`).
 3. Jalankan `npm run seed:admin` sekali (dari mesin yang punya `DATABASE_URL`) untuk membuat admin pertama; ganti password awalnya setelah login.
 4. Opsional: `npm run seed:catalog` menambah kategori dan aksesori awal (stok 0; isi lewat Stok masuk).
 5. Deploy frontend dengan `NEXT_PUBLIC_API_URL` ke backend.
-6. Isi `CLIENT_HOST` backend dengan URL frontend, deploy ulang backend.
-7. Login sebagai admin, buat kategori, alat, stok, dan akun teknisi.
+6. Isi `CLIENT_HOST` backend dengan URL publik frontend dan konfigurasi SMTP serta `ACTIVATE_USER_EMAIL`, lalu deploy ulang backend.
+7. Login sebagai admin, buat kategori, alat, dan akun teknisi. Tautan email membuka halaman aktivasi; setelah teknisi membuat password dan aktif, halaman mengarah ke login dan admin menerima email notifikasi. Untuk tautan yang kedaluwarsa atau salah alamat, admin dapat mengirim ulang aktivasi dari daftar Pengguna.
 8. Jalankan skenario kosong di `docs/testing/blackbox-test-log.md` dan isi hasilnya.
 
 ## 4. Daftar serah terima ke mitra
