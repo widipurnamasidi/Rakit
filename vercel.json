@@ -1,0 +1,35 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "be-inventori": {
+      "root": "be/be-inventori",
+      "framework": "express"
+    },
+    "fe-inventori": {
+      "root": "fe/fe-inventori",
+      "framework": "nextjs",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "be-inventori",
+          "format": "url",
+          "env": "INVENTORY_API_URL"
+        }
+      ]
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/telegram/webhook",
+      "destination": {
+        "service": "be-inventori"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "fe-inventori"
+      }
+    }
+  ]
+}

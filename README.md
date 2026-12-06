@@ -12,8 +12,9 @@ Nama aplikasi di antarmuka adalah **Rakit** (RAK + KIT), diatur di `fe-inventori
 - Koleksi lama `stockitems` dan `stockmovements` sudah dikosongkan di Atlas; modelnya dihapus dari kode.
 
 ## Struktur repo
-- `be/be-inventori` — API Express + TypeScript + MongoDB (project Vercel `inventori-api`, Root Directory `be/be-inventori`).
-- `fe/fe-inventori` — antarmuka Next.js (project Vercel `inventori-web`, Root Directory `fe/fe-inventori`).
+- `be/be-inventori` — API Express + TypeScript + MongoDB (service Vercel `be-inventori`, internal kecuali webhook Telegram).
+- `fe/fe-inventori` — antarmuka Next.js (service Vercel `fe-inventori`, publik; proxy API memakai binding ke backend).
+- `vercel.json` — konfigurasi deployment multi-service Vercel untuk monorepo ini.
 - `docs/` — spesifikasi, rencana, log pengujian, panduan serah terima, asal kode.
 
 ## Menjalankan
@@ -21,3 +22,4 @@ Salin `be/be-inventori/.env.example` menjadi `.env` lalu isi sendiri nilainya (j
 
 ## Keamanan
 Repo ini publik. Rahasia (`DATABASE_URL`, `SECRET`, kredensial) hanya disimpan di Environment Variables Vercel dan file `.env` lokal yang diabaikan git.
+Untuk deployment multi-service, binding `INVENTORY_API_URL` diinjeksi Vercel ke frontend; jangan atur variabel binding itu secara manual. Atur `CLIENT_HOST` pada backend ke origin publik frontend agar tautan aktivasi akun mengarah ke aplikasi yang benar.

@@ -6,7 +6,11 @@ type Query = Record<string, string | number | boolean | undefined>;
 export type ApiInit = RequestInit & { token?: string; query?: Query };
 
 function buildUrl(path: string, query?: Query): string {
-  const base = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, ""); // Hapus trailing slash jika ada
+  const configuredBase =
+    process.env.NODE_ENV === "production"
+      ? "/api"
+      : process.env.NEXT_PUBLIC_API_URL?.trim() || "/api";
+  const base = configuredBase.replace(/\/+$/, "");
   const cleanPath = path.startsWith("/") ? path : `/${path}`; // Pastikan path diawali slash
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) {

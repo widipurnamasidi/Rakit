@@ -28,6 +28,32 @@ describe("apiFetch", () => {
     expect(spy.mock.calls[0][0]).toBe("http://api.test/api/events?page=1");
   });
 
+  it("uses the same-origin API proxy when no API URL is configured", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "";
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      ok({ meta: { status: 200, message: "ok" }, data: [] }),
+    );
+
+    await apiFetch("/events");
+
+    expect(spy.mock.calls[0][0]).toBe("/api/events");
+  });
+
+  it("uses the same-origin API proxy in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.NEXT_PUBLIC_API_URL = "https://api.test/api";
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      ok({ meta: { status: 200, message: "ok" }, data: [] }),
+    );
+
+    try {
+      await apiFetch("/events");
+      expect(spy.mock.calls[0][0]).toBe("/api/events");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("throws ApiError with the envelope status on 403", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
       ok({ meta: { status: 403, message: "forbidden" }, data: null }, 403),
