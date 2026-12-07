@@ -20,6 +20,7 @@ describe("API route proxy", () => {
         headers: {
           authorization: "Bearer token",
           "content-type": "application/json",
+          expect: "100-continue",
           origin: "https://frontend.test",
         },
         body: JSON.stringify({ email: "user@example.test" }),
@@ -34,6 +35,7 @@ describe("API route proxy", () => {
       "https://backend.test/api/auth/login?source=web",
     );
     expect(headers.get("authorization")).toBe("Bearer token");
+    expect(headers.has("expect")).toBe(false);
     expect(headers.has("origin")).toBe(false);
     expect(init?.body).toBeInstanceOf(ArrayBuffer);
     expect(response.status).toBe(200);

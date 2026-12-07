@@ -1,3 +1,4 @@
+import "./telemetry";
 import express from "express";
 import { mountApp } from "./create-app";
 import { ensureDb } from "./db";

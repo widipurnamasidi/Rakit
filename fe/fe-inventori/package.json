@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbo -p 3001",
+    "dev:otel": "cross-env OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 NEXT_OTEL_VERBOSE=1 INVENTORY_API_URL=http://127.0.0.1:3000 next dev --turbo -p 3001",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -13,7 +14,9 @@
   },
   "dependencies": {
     "@fontsource-variable/sora": "^5.3.0",
+    "@opentelemetry/api": "^1.9.1",
     "@phosphor-icons/react": "^2.1.10",
+    "@vercel/otel": "^2.3.0",
     "jsqr": "^1.4.0",
     "leaflet": "1.9.4",
     "next": "16.5.0",
@@ -32,6 +35,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.1.2",
+    "cross-env": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "jsdom": "^29.1.1",

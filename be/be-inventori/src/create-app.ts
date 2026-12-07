@@ -7,6 +7,8 @@ import express, {
 import cors from "cors";
 import swaggerUi from "swagger-ui-express";
 import { env } from "./utils/env";
+import { recordException } from "./utils/telemetry";
+import response from "./utils/response";
 import { swaggerDocument } from "./docs/swagger";
 import router from "./routes/api";
 
@@ -38,13 +40,9 @@ export function mountApp(app: Express, ensureDb: () => Promise<void>) {
         await ensureDb();
         next();
       } catch (e) {
+        recordException(e);
         console.error("DB Connection Error:", e);
-        res
-          .status(503)
-          .json({
-            meta: { status: 503, message: "database unavailable" },
-            data: null,
-          });
+        response.serviceUnavailable(res, "database unavailable");
       }
     },
     router,
